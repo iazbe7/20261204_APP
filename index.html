@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>番茄鐘</title>
+<style>
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+  background: #171b19;
+  color: #f6f4ea;
+  --accent: #ffc393;
+
+}
+body { margin: 0; min-height: 100svh; display: grid; place-items: center; }
+main { box-sizing: border-box; width: min(100%, 35rem); padding: 2rem 1rem; text-align: center; }
+h1 { margin: 0 0 1.5rem; font-size: 1.8rem; }
+.modes, .actions { display: flex; justify-content: center; gap: .5rem; flex-wrap: wrap; }
+button {
+  border: 1px solid #56635a;
+  border-radius: 999px;
+  padding: .65rem 1rem;
+  background: #222b25;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  min-height: 44px;
+}
+button:hover { border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.clock {
+  --remaining: 100%;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(74vw, 18rem);
+  aspect-ratio: 1;
+  margin: 1.75rem auto;
+  border-radius: 50%;
+  --water-surface: #bbd889;
+  --water-top: #456e49;
+  --water-bottom: #263e30;
+  background: conic-gradient(#e5bb73 var(--remaining), #47301d 0);
+  box-shadow: 0 0 0 2px #352218, 0 0 0 4px #866039, 0 0 0 6px #3a271c, 0 7px 16px #0a0807b3;
+}
+.clock::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: inherit;
+  background: radial-gradient(circle at 48% 37%, #62472e 0%, #412c20 69%, #25170f 100%);
+  box-shadow: inset 0 0 0 1px #e1b97580, inset 0 0 20px #170e0a;
+}
+.clock-dial {
+  position: absolute;
+  inset: 7%;
+  border: 1px solid #edc88d70;
+  border-radius: 50%;
+  color: #f2d7a0;
+  font: 700 clamp(.65rem, 2.5vw, .9rem)/1 Georgia, "Times New Roman", serif;
+  text-shadow: 0 1px 3px #231409;
+  pointer-events: none;
+}
+.clock-dial::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-conic-gradient(from -1deg, #f1cb8ea0 0 2deg, transparent 2deg 6deg);
+  mask-image: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+}
+.clock-dial span { position: absolute; }
+.clock-dial span:nth-child(1) { top: 6%; left: 50%; transform: translateX(-50%); }
+.clock-dial span:nth-child(2) { right: 4%; top: 50%; transform: translateY(-50%); }
+.clock-dial span:nth-child(3) { bottom: 6%; left: 50%; transform: translateX(-50%); }
+.clock-dial span:nth-child(4) { left: 4%; top: 50%; transform: translateY(-50%); }
+.clock-content { position: relative; z-index: 1; text-shadow: 0 2px 5px #20140e; }
+.clock #status { color: #f5ddb3; }
+#time { display: block; font-size: clamp(2.8rem, 12vw, 4.75rem); line-height: 1.15; font-variant-numeric: tabular-nums; }
+#time[data-wide="true"] { transform: scaleX(.82); }
+#status, #count { color: #c4d0c6; }
+#start { background: var(--accent); color: #262018; border-color: transparent; min-width: 7rem; font-weight: 700; }
+#count { margin: 1.5rem 0 0; }
+.duration-controls { display: flex; justify-content: center; align-items: center; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
+.duration-controls label { color: #c4d0c6; }
+.duration-controls input { width: 5rem; box-sizing: border-box; min-height: 44px; border: 1px solid #56635a; border-radius: 999px; padding: .5rem .75rem; background: #222b25; color: inherit; font: inherit; text-align: center; }
+.clock[data-season="summer"] {
+  --water-surface: #91e1d8;
+  --water-top: #26777b;
+  --water-bottom: #20434d;
+}
+.clock[data-season="autumn"] {
+  --water-surface: #f6b56e;
+  --water-top: #96512e;
+  --water-bottom: #522d26;
+}
+.clock[data-season="winter"] {
+  --water-surface: #c5e6ff;
+  --water-top: #486b96;
+  --water-bottom: #293951;
+}
+.clock-water {
+  position: absolute;
+  inset: 5px;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.clock-water-level {
+  position: absolute;
+  inset: 0;
+  transform: translateY(calc(100% - var(--elapsed, 0%)));
+  background: linear-gradient(180deg, var(--water-top), var(--water-bottom));
+}
+.clock[data-running="true"] .clock-water-level { transition: transform 180ms linear; }
+.clock-water-level::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: .5rem;
+  background: radial-gradient(ellipse 50% 75% at 50% 0, var(--water-surface) 0%, transparent 100%) 0 0 / 3rem 100% repeat-x;
+  opacity: .55;
+}
+.clock[data-running="true"] .clock-water-level::before { animation: water-ripple 2.4s linear infinite; }
+@keyframes water-ripple { to { background-position-x: 3rem; } }
+.clock-cat {
+  position: absolute;
+  inset: 0;
+  width: 44%;
+  height: auto;
+  margin: auto;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 4px 6px #101a1ccc);
+}
+.clock-cat:not([hidden]) { animation: cat-dance 7s linear both; }
+@keyframes cat-dance {
+  0% { opacity: 0; transform: translate(-63%, 48%) rotate(-24deg) scale(.5); }
+  9% { opacity: 1; transform: translate(-48%, -16%) rotate(-12deg) scale(1); }
+  22% { transform: translate(6%, -55%) rotate(282deg) scale(1.07); }
+  34% { transform: translate(58%, 26%) rotate(379deg) scale(.86); }
+  48% { transform: translate(25%, -44%) rotate(500deg) scale(1.05); }
+  61% { transform: translate(-50%, -33%) rotate(710deg) scale(.95); }
+  73% { transform: translate(-37%, 43%) rotate(754deg) scale(.84); }
+  87% { opacity: 1; transform: translate(33%, -48%) rotate(1057deg) scale(1); }
+  100% { opacity: 0; transform: translate(65%, 39%) rotate(1115deg) scale(.52); }
+}
+@keyframes cat-fade {
+  0%, 100% { opacity: 0; }
+  8%, 92% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clock[data-running="true"] .clock-water-level { transition: none; }
+  .clock[data-running="true"] .clock-water-level::before { animation: none; }
+  .clock-cat { transform: translateY(45%); }
+  .clock-cat:not([hidden]) { animation-name: cat-fade; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>番茄鐘</h1>
+  <div class="modes" role="group" aria-label="計時模式">
+    <button type="button" data-mode="focus" aria-pressed="true">專注</button>
+    <button type="button" data-mode="short" aria-pressed="false">短休息</button>
+    <button type="button" data-mode="long" aria-pressed="false">長休息</button>
+  </div>
+  <div class="duration-controls">
+    <label for="custom-duration">自訂分鐘</label>
+    <input id="custom-duration" type="number" min="1" max="120" step="1" inputmode="numeric" value="25">
+    <button id="apply-duration" type="button">套用時間</button>
+  </div>
+  <div class="clock" id="clock">
+    <div class="clock-water" aria-hidden="true"><div class="clock-water-level"></div></div>
+    <div class="clock-dial" aria-hidden="true"><span>XII</span><span>III</span><span>VI</span><span>IX</span></div>
+    <img class="clock-cat" id="clock-cat" src="assets/celebration-cat-v2.png" alt="" hidden draggable="false">
+    <div class="clock-content">
+      <span id="time" role="timer" aria-label="剩餘時間">25:00</span>
+      <span id="status" role="status">準備開始</span>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="start" type="button">開始</button>
+    <button id="reset" type="button">重設</button>
+  </div>
+  <p id="count">本次已完成 0 個番茄鐘</p>
+</main>
+<script>
+"use strict";
+
+const defaultDurations = { focus: 25, short: 5, long: 15 };
+const durations = { ...defaultDurations };
+const seasons = ["spring", "summer", "autumn", "winter"];
+const clock = document.querySelector("#clock");
+const cat = document.querySelector("#clock-cat");
+const time = document.querySelector("#time");
+const status = document.querySelector("#status");
+const start = document.querySelector("#start");
+const count = document.querySelector("#count");
+const durationInput = document.querySelector("#custom-duration");
+const applyDuration = document.querySelector("#apply-duration");
+const buttons = document.querySelectorAll("[data-mode]");
+
+let mode = "focus";
+let remaining = durations[mode] * 60_000;
+let deadline = null;
+let interval = null;
+let completed = 0;
+
+function render(message) {
+  const isRunning = deadline !== null;
+  durationInput.disabled = isRunning;
+  applyDuration.disabled = isRunning;
+  const seconds = Math.ceil(remaining / 1000);
+  const minutesText = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const secondsText = String(seconds % 60).padStart(2, "0");
+  time.textContent = minutesText + ":" + secondsText;
+  time.dataset.wide = String(minutesText.length > 2);
+  const remainingPercent = remaining / (durations[mode] * 60_000) * 100;
+  clock.style.setProperty("--remaining", remainingPercent + "%");
+  const elapsedPercent = Math.max(0, 100 - remainingPercent);
+  clock.style.setProperty("--elapsed", elapsedPercent + "%");
+  const seasonIndex = Math.min(seasons.length - 1, Math.floor(elapsedPercent / 25));
+  clock.dataset.season = seasons[seasonIndex];
+  if (message) {
+    clock.dataset.running = String(isRunning);
+    status.textContent = message;
+    start.textContent = deadline !== null ? "暫停" : message === "已暫停" ? "繼續" : "開始";
+  }
+}
+
+function stop() {
+  clearInterval(interval);
+  interval = null;
+  deadline = null;
+}
+
+function tick() {
+  if (deadline === null) return;
+  remaining = Math.max(0, deadline - Date.now());
+  if (remaining > 0) {
+    render();
+    return;
+  }
+
+  stop();
+  if (mode === "focus") {
+    completed += 1;
+    count.textContent = "本次已完成 " + completed + " 個番茄鐘";
+  }
+  render(mode === "focus" ? "專注完成" : "休息結束");
+  cat.hidden = false;
+}
+
+function resetTimer() {
+  stop();
+  remaining = durations[mode] * 60_000;
+  render("準備開始");
+}
+
+start.addEventListener("click", () => {
+  if (deadline !== null) {
+    tick();
+    if (deadline !== null) {
+      stop();
+      render("已暫停");
+    }
+    return;
+  }
+
+  if (remaining === 0) remaining = durations[mode] * 60_000;
+  deadline = Date.now() + remaining;
+  interval = setInterval(tick, 200);
+  render("計時中");
+});
+
+document.querySelector("#reset").addEventListener("click", resetTimer);
+applyDuration.addEventListener("click", () => {
+  const value = Number(durationInput.value);
+  if (deadline !== null) return;
+  if (!Number.isInteger(value) || value < 1 || value > 120) {
+    render("請輸入 1 到 120 的整數");
+    return;
+  }
+  durations[mode] = value;
+  resetTimer();
+});
+cat.addEventListener("animationend", () => {
+  cat.hidden = true;
+});
+document.addEventListener("visibilitychange", tick);
+buttons.forEach((button) => button.addEventListener("click", () => {
+  if (mode === button.dataset.mode) return;
+  mode = button.dataset.mode;
+  durationInput.value = durations[mode];
+  buttons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+  resetTimer();
+}));
+</script>
+</body>
+</html>
+
+
+
+
